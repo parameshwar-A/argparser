@@ -236,7 +236,65 @@ impl<'a> ArgParser<'a> {
         Ok(())
     }
 
-    pub fn parse_short(&mut self) {}
+    fn parse_short(&mut self, val: &str) -> Result<(), ArgParserError> {
+        let shortname = val.strip_prefix("-").ok_or_else(|| {
+            ArgParserError::InvalidFlagError("Error parsing the short flag".to_string())
+        })?;
+
+        if shortname.is_empty(){
+            return Err(ArgParserError::InvalidFlagError("Empty flag given only - is present".to_string()));
+        }
+
+
+        for (size, charc) in shortname.char_indices(){
+            let flag = self
+                .config
+                .get_flagdef(&charc.to_string(), false) .ok_or_else(|| {
+                    ArgParserError::InvalidFlagError("Invalid Flag for the command".to_string())
+                })?;
+
+           let chunk_size = charc.len_utf8();
+            let next_chunk = &shortname[chunk_size+size..];
+            match flag.get_valuepolicy(){
+                ValuePolicy::NONE => {
+                    self.record_match(&flag, None)?;
+                },
+                ValuePolicy::REQUIRED => {
+                    if next_chunk.len() > 0{
+                        self.record_match(&flag, Some(next_chunk.to_string()))?;
+                        return Ok(());
+                    }
+                    else{
+                        let next_arg = self.args.next().ok_or_else(|| {
+                            ArgParserError::InvalidValueError(format!(
+                                "Missing value for -{}",
+                                &charc 
+                            ))
+                        })?;
+    
+                        if next_arg == "--" {
+                            return Err(ArgParserError::InvalidValueError(format!(
+                                "Missing value for -{} before --",
+                                &charc
+                            )));
+                        }
+                        self.record_match(&flag, Some(next_arg.clone()))?;
+                        return Ok(());
+                    }
+                },
+                ValuePolicy::OPTIONAL => {
+                    if next_chunk.len() > 0{
+                        self.record_match(&flag, Some(next_chunk.to_string()))?;
+                        return Ok(());
+                    }
+                    else{
+                        self.record_match(&flag, None)?;
+                    }
+                }
+            }
+        }
+        Ok(())
+    }
 
     // Add Custom Error and then trace it back to main
     //
@@ -246,7 +304,7 @@ impl<'a> ArgParser<'a> {
                 "-" => self.parse_redirect_flag(),
                 "--" => self.parse_pos_args_flag(),
                 val if val.starts_with("--") => self.parse_long(val)?,
-                val if val.starts_with("-") => self.parse_short(),
+                val if val.starts_with("-") => self.parse_short(val)?,
                 &_ => continue,
             }
         }

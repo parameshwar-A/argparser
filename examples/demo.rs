@@ -21,10 +21,18 @@ fn main() {
                 ValuePolicy::REQUIRED,
                 OccurencePolicy::SINGLE,
             ),
+            FlagSpec::new(
+                String::from("val"),
+                Some(String::from("v")),
+                Some(String::from("val")),
+                ValuePolicy::NONE,
+                OccurencePolicy::COUNT,
+            ),
+
         ],
         false,
     );
-    let values: Vec<String> = vec![String::from("--lines=1"), String::from("--number"), String::from("2")];
+    let values: Vec<String> = vec![String::from("--lines=1"), String::from("-v5")];
     let mut parser: ArgParser = ArgParser::new(&values, &config);
     match parser.parse() {
         Ok(_) => {
