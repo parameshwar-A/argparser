@@ -39,6 +39,7 @@ pub struct FlagMatch {
 #[derive(Debug, Clone)]
 pub struct ArgMatches {
     flags: HashMap<String, FlagMatch>,
+    positionals: Vec<String>
 }
 
 pub struct ArgParser<'a> {
@@ -50,7 +51,10 @@ pub struct ArgParser<'a> {
 
 impl ArgMatches {
     pub fn new(flags: HashMap<String, FlagMatch>) -> Self {
-        Self { flags: flags }
+        Self { 
+            flags: flags,
+            positionals: Vec::new()
+        }
     }
 
     pub fn get_mut_match(&mut self, flag: &str) -> Option<&mut FlagMatch> {
@@ -144,9 +148,15 @@ impl<'a> ArgParser<'a> {
         &self.matches
     }
 
-    pub fn parse_redirect_flag(&mut self) {}
+    pub fn is_raw_positional(&self) -> &bool{
+        &self.raw_positional
+    }
 
-    pub fn parse_pos_args_flag(&mut self) {}
+    pub fn get_positionals(&self) -> &Vec<String>{
+        &self.matches.positionals
+    }
+
+    fn parse_redirect_flag(&mut self) {}
 
     fn record_match(
         &mut self,
@@ -300,12 +310,23 @@ impl<'a> ArgParser<'a> {
     //
     pub fn parse(&mut self) -> Result<(), ArgParserError> {
         while let Some(arg) = self.args.next() {
+            if *self.is_raw_positional(){
+                self.matches.positionals.push(arg.to_string());
+                continue;
+            }
             match arg.as_str() {
-                "-" => self.parse_redirect_flag(),
-                "--" => self.parse_pos_args_flag(),
+                "-" => {
+                    self.matches.positionals.push("-".to_string());
+                },
+                "--" => {
+                    self.raw_positional = true;
+                    continue;
+                },
                 val if val.starts_with("--") => self.parse_long(val)?,
                 val if val.starts_with("-") => self.parse_short(val)?,
-                &_ => continue,
+                &_ => {
+                    self.matches.positionals.push(arg.to_string());
+                },
             }
         }
         Ok(())

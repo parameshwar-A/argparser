@@ -32,7 +32,7 @@ fn main() {
         ],
         false,
     );
-    let values: Vec<String> = vec![String::from("--lines=1"), String::from("-v5")];
+    let values: Vec<String> = vec![String::from("--lines=1"), String::from("-v"), String::from("test.txt")];
     let mut parser: ArgParser = ArgParser::new(&values, &config);
     match parser.parse() {
         Ok(_) => {
